@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f1">
+  <title>New Paris — mapa de la ciudad</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #242824;
+      --muted: #788078;
+      --line: #e8e8e1;
+      --paper: #fff;
+      --canvas: #f5f4ee;
+      --green: #2f684d;
+      --soft-green: #e8f0e9;
+      --shadow: 0 8px 26px rgb(34 42 35 / 10%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--canvas);
+      font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      display: grid;
+      grid-template-rows: 76px minmax(0, 1fr);
+      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .topbar {
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      padding: 0 30px;
+      background: rgb(255 255 255 / 96%);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 222px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      color: white;
+      background: var(--green);
+      border-radius: 14px 14px 14px 5px;
+      font: 24px/1 Georgia, serif;
+    }
+
+    .brand-name { font: 600 19px/1 Georgia, "Times New Roman", serif; letter-spacing: -.3px; }
+    .brand-caption { margin-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; }
+
+    .search {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: min(460px, 42vw);
+      height: 46px;
+      padding: 0 15px;
+      background: #f7f8f5;
+      border: 1px solid #e8ebe5;
+      border-radius: 14px;
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    .search:focus-within { border-color: #9eb5a3; box-shadow: 0 0 0 3px rgb(47 104 77 / 9%); }
+    .search svg { flex: 0 0 auto; color: #788078; }
+    .search input { width: 100%; padding: 0; color: var(--ink); background: transparent; border: 0; outline: 0; }
+    .search input::placeholder { color: #989e97; }
+    .shortcut { padding: 2px 6px; color: #868d85; background: white; border: 1px solid #e3e5e0; border-radius: 5px; font-size: 10px; }
+
+    .top-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+    .text-button, .icon-button, .profile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 13px;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .text-button:hover, .icon-button:hover { background: #f7f8f5; }
+    .profile { width: 38px; height: 38px; padding: 0; color: #315d46; background: #edf2eb; border: 0; border-radius: 50%; font-weight: 700; }
+
+    .workspace { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+    .sidebar {
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 25px 22px 18px;
+      overflow-y: auto;
+      background: white;
+      border-right: 1px solid var(--line);
+    }
+
+    .eyebrow { color: var(--green); font-size: 10px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
+    .sidebar h1 { margin: 7px 0 6px; font: 500 29px/1.15 Georgia, "Times New Roman", serif; letter-spacing: -.55px; }
+    .intro { margin: 0; color: var(--muted); font-size: 12px; }
+    .side-search { display: none; }
+
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 27px 0 12px; }
+    .section-heading h2 { margin: 0; font-size: 12px; font-weight: 700; }
+    .section-heading span { color: #9a9f99; font-size: 11px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; padding-bottom: 2px; }
+    .filter {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      color: #69716a;
+      background: white;
+      border: 1px solid #e9ebe7;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 11px;
+      transition: .2s ease;
+    }
+    .filter:hover { border-color: #b7c8b9; }
+    .filter[aria-pressed="true"] { color: #fff; background: var(--green); border-color: var(--green); }
+    .filter .emoji { font-size: 13px; }
+
+    .places { display: grid; gap: 9px; }
+    .place-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 10px;
+      text-align: left;
+      background: white;
+      border: 1px solid #eeefeb;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform .18s, border-color .18s, background .18s;
+    }
+    .place-card:hover { transform: translateY(-1px); border-color: #cbd9cc; }
+    .place-card[aria-current="true"] { background: #f5f8f3; border-color: #a7bea9; }
+    .place-icon { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; background: #f4f3ed; border-radius: 12px; font-size: 19px; }
+    .place-copy { min-width: 0; flex: 1; }
+    .place-name { display: block; overflow: hidden; color: #2f342f; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .place-meta { display: block; margin-top: 3px; color: #858c85; font-size: 10px; }
+    .place-distance { color: #7d857d; font-size: 10px; white-space: nowrap; }
+    .empty-state { padding: 22px 12px; color: #818881; text-align: center; font-size: 12px; }
+
+    .sidebar-footer { display: flex; align-items: center; gap: 9px; margin-top: auto; padding-top: 20px; color: #858c85; font-size: 10px; }
+    .live-dot { width: 7px; height: 7px; background: #65a079; border-radius: 50%; box-shadow: 0 0 0 3px #e8f1e9; }
+
+    .map-area { position: relative; min-width: 0; overflow: hidden; background: #edede7; }
+    .map {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background-color: #eeeee8;
+      background-image: radial-gradient(#d8d9d2 0.65px, transparent .65px);
+      background-size: 8px 8px;
+    }
+    .map svg { display: block; width: 100%; height: 100%; }
+    .map-world { transform-origin: 50% 50%; transition: transform .25s ease; }
+
+    .map-topline {
+      position: absolute;
+      top: 20px;
+      left: 21px;
+      display: flex;
+      gap: 8px;
+    }
+    .map-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 12px;
+      color: #465047;
+      background: rgb(255 255 255 / 93%);
+      border: 1px solid rgb(232 233 226 / 95%);
+      border-radius: 11px;
+      box-shadow: 0 2px 10px rgb(41 48 40 / 5%);
+      font-size: 11px;
+    }
+    .map-chip svg { width: 14px; height: 14px; }
+    .start-button {
+      position: absolute;
+      top: 20px;
+      right: 22px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      height: 42px;
+      padding: 0 15px;
+      color: white;
+      background: #294d3a;
+      border: 0;
+      border-radius: 12px;
+      box-shadow: 0 5px 16px rgb(31 65 44 / 20%);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 650;
+      transition: background .2s, transform .2s;
+    }
+    .start-button:hover { transform: translateY(-1px); background: #203d2e; }
+    .start-button[aria-pressed="true"] { background: #b56543; }
+
+    .map-controls {
+      position: absolute;
+      right: 22px;
+      bottom: 24px;
+      display: grid;
+      gap: 7px;
+    }
+    .map-controls button {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      place-items: center;
+      color: #454c46;
+      background: white;
+      border: 1px solid #e5e7e0;
+      border-radius: 12px;
+      box-shadow: 0 3px 12px rgb(41 48 40 / 7%);
+      cursor: pointer;
+      font-size: 20px;
+    }
+    .map-controls button:hover { color: var(--green); background: #f7faf6; }
+    .map-controls .locate { margin-top: 7px; color: var(--green); }
+    .map-legend {
+      position: absolute;
+      bottom: 23px;
+      left: 21px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      color: #69716a;
+      background: rgb(255 255 255 / 94%);
+      border: 1px solid #e6e7e1;
+      border-radius: 11px;
+      box-shadow: 0 3px 12px rgb(41 48 40 / 5%);
+      font-size: 10px;
+    }
+    .legend-mark { width: 18px; height: 3px; background: #6a9bc4; border-radius: 3px; }
+
+    .map-label {
+      fill: #6e746d;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      font-style: italic;
+      letter-spacing: .3px;
+      paint-order: stroke;
+      stroke: #f6f5ef;
+      stroke-width: 4px;
+      stroke-linejoin: round;
+    }
+    .district-label {
+      fill: #a6a69a;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 34px;
+      letter-spacing: 4px;
+      opacity: .7;
+    }
+    .poi { cursor: pointer; transition: opacity .2s; }
+    .poi.is-hidden { opacity: .14; }
+    .poi .pin { filter: drop-shadow(0 3px 3px rgb(33 42 36 / 16%)); transition: transform .2s; transform-box: fill-box; transform-origin: center; }
+    .poi:hover .pin, .poi.is-selected .pin { transform: translateY(-5px) scale(1.05); }
+    .poi-label { fill: #343a34; font: 600 14px/1 ui-sans-serif, system-ui, sans-serif; }
+    .poi-subtitle { fill: #818981; font: 11px ui-sans-serif, system-ui, sans-serif; }
+    .park-label { fill: #42644c; font: 600 15px Georgia, serif; }
+    .route-line { opacity: 0; transition: opacity .3s; }
+    .route-line.is-visible { opacity: 1; }
+
+    .compass {
+      position: absolute;
+      top: 82px;
+      right: 27px;
+      display: grid;
+      width: 47px;
+      height: 47px;
+      place-items: center;
+      color: #526055;
+      background: rgb(255 255 255 / 75%);
+      border: 1px solid rgb(227 229 221 / 90%);
+      border-radius: 50%;
+      font-size: 18px;
+    }
+    .compass::after { position: absolute; top: 5px; content: "N"; color: #788079; font-size: 8px; font-weight: 700; }
+    .map-credit { position: absolute; right: 23px; bottom: 4px; color: #92978e; font-size: 9px; }
+
+    @media (max-width: 760px) {
+      .app { grid-template-rows: 64px minmax(0, 1fr); }
+      .topbar { gap: 12px; padding: 0 15px; }
+      .brand { min-width: 0; }
+      .brand-mark { width: 37px; height: 37px; font-size: 21px; }
+      .brand-name { font-size: 17px; }
+      .brand-caption, .top-actions .text-button, .shortcut { display: none; }
+      .search { width: auto; min-width: 0; flex: 1; height: 40px; padding: 0 11px; }
+      .top-actions { margin-left: 0; }
+      .profile { width: 34px; height: 34px; }
+      .workspace { position: relative; display: block; }
+      .sidebar { position: absolute; z-index: 3; right: 12px; bottom: 12px; left: 12px; max-height: 44%; padding: 14px; border: 1px solid #eceee8; border-radius: 18px; box-shadow: var(--shadow); }
+      .sidebar h1 { margin-top: 4px; font-size: 22px; }
+      .intro, .eyebrow, .sidebar-footer { display: none; }
+      .section-heading { margin: 11px 0 8px; }
+      .places { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; overflow-y: auto; }
+      .place-card { gap: 8px; padding: 8px; border-radius: 12px; }
+      .place-icon { flex-basis: 34px; width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
+      .place-name { font-size: 10px; }
+      .place-meta { font-size: 9px; }
+      .place-distance { display: none; }
+      .map-topline { top: 13px; left: 12px; }
+      .map-chip { height: 32px; padding: 0 9px; font-size: 10px; }
+      .start-button { top: 13px; right: 12px; height: 36px; padding: 0 11px; font-size: 10px; }
+      .compass { top: 60px; right: 15px; width: 39px; height: 39px; }
+      .map-controls { right: 12px; bottom: calc(44% + 24px); }
+      .map-controls button { width: 36px; height: 36px; }
+      .map-legend { bottom: 15px; left: 12px; padding: 8px 10px; }
+      .map-credit { right: 12px; bottom: 2px; }
+    }
+
+    @media (max-width: 420px) {
+      .topbar { gap: 9px; padding: 0 11px; }
+      .brand-name { font-size: 15px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 11px 11px 11px 4px; }
+      .search { gap: 7px; }
+      .search input { font-size: 12px; }
+      .search input::placeholder { color: #90978f; }
+      .sidebar { max-height: 46%; }
+      .filter { padding: 6px 8px; font-size: 10px; }
+      .map-topline .map-chip:last-child { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="New Paris, inicio">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span><span class="brand-name">New Paris</span><span class="brand-caption">La ciudad, a tu manera</span></span>
+      </a>
+      <label class="search">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="search-input" type="search" placeholder="Busca un lugar en New Paris" autocomplete="off" aria-label="Buscar lugares">
+        <kbd class="shortcut">⌘ K</kbd>
+      </label>
+      <div class="top-actions">
+        <button class="text-button" type="button" id="share-button" aria-label="Compartir mapa">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="share-label">Compartir</span>
+        </button>
+        <button class="profile" type="button" aria-label="Perfil de Alex">A</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Explorar New Paris">
+        <div class="eyebrow">Tu guía de la ciudad</div>
+        <h1>Explora New Paris</h1>
+        <p class="intro">Calles llenas de historias, rincones por descubrir.</p>
+
+        <div class="section-heading">
+          <h2>Descubre cerca</h2>
+          <span id="result-count">6 lugares</span>
+        </div>
+        <div class="filters" role="group" aria-label="Filtrar lugares">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true"><span class="emoji">✦</span> Todo</button>
+          <button class="filter" type="button" data-filter="food" aria-pressed="false"><span class="emoji">☕</span> Cafés</button>
+          <button class="filter" type="button" data-filter="food" aria-pressed="false"><span class="emoji">🍴</span> Comer</button>
+          <button class="filter" type="button" data-filter="park" aria-pressed="false"><span class="emoji">🌿</span> Parques</button>
+          <button class="filter" type="button" data-filter="shop" aria-pressed="false"><span class="emoji">🛍️</span> Tiendas</button>
+        </div>
+        <div class="section-heading">
+          <h2 id="list-title">Favoritos del barrio</h2>
+          <span>Ver mapa ↗</span>
+        </div>
+        <div class="places" id="places-list" aria-live="polite"></div>
+        <div class="sidebar-footer"><span class="live-dot"></span> Mapa actualizado · Centro de New Paris</div>
+      </aside>
+
+      <section class="map-area" aria-label="Mapa interactivo de New Paris">
+        <div class="map" id="map">
+          <svg viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="map-title map-desc">
+            <title id="map-title">Mapa ilustrado de New Paris</title>
+            <desc id="map-desc">Mapa de calles, parques y lugares destacados del centro de New Paris.</desc>
+            <defs>
+              <pattern id="block-lines" width="100" height="72" patternUnits="userSpaceOnUse">
+                <rect width="100" height="72" fill="#f7f6f1"/>
+                <path d="M0 0H100M0 72H100M0 0V72M100 0V72M50 0V72" fill="none" stroke="#deded6" stroke-width="1.5"/>
+                <path d="M5 7h38v25H5zM56 8h38v26H56zM8 40h36v25H8zM56 41h38v24H56z" fill="#f1f0ea" stroke="#e5e4dc" stroke-width="1"/>
+              </pattern>
+              <pattern id="park-dots" width="16" height="16" patternUnits="userSpaceOnUse">
+                <rect width="16" height="16" fill="#dce8d8"/>
+                <circle cx="4" cy="5" r="1.3" fill="#b9ceb5"/>
+                <circle cx="12" cy="12" r="1.1" fill="#c4d6bf"/>
+              </pattern>
+              <pattern id="water-lines" width="26" height="18" patternUnits="userSpaceOnUse">
+                <rect width="26" height="18" fill="#dce9e7"/>
+                <path d="M1 7c5-4 9 4 14 0s8-1 11 1M-3 15c5-4 9 4 14 0s8-1 11 1" fill="none" stroke="#c4d9d6" stroke-width="1"/>
+              </pattern>
+              <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#27362b" flood-opacity=".15"/>
+              </filter>
+            </defs>
+
+            <g class="map-world" id="map-world">
+              <rect width="1400" height="900" fill="#edeee8"/>
+              <path d="M0 0h1400v900H0z" fill="url(#block-lines)"/>
+              <path d="M-50 150C205 105 287 98 447 124s265 72 436 62 324-78 570-44M-40 391c187-68 357-88 548-31s319 112 474 57 262-116 451-73M-15 657c188-82 337-74 510-12s296 98 466 53 280-130 472-107" fill="none" stroke="#fffdf7" stroke-width="42" stroke-linecap="round"/>
+              <path d="M-50 150C205 105 287 98 447 124s265 72 436 62 324-78 570-44M-40 391c187-68 357-88 548-31s319 112 474 57 262-116 451-73M-15 657c188-82 337-74 510-12s296 98 466 53 280-130 472-107" fill="none" stroke="#deddd5" stroke-width="2"/>
+              <path d="M220-50 390 930M485-40 630 920M754-20 830 930M1025-60 980 930M1240-60 1115 930M-20 285 1430 380M-25 524 1415 595M-30 780 1430 700" fill="none" stroke="#fffdf7" stroke-width="27"/>
+              <path d="M220-50 390 930M485-40 630 920M754-20 830 930M1025-60 980 930M1240-60 1115 930M-20 285 1430 380M-25 524 1415 595M-30 780 1430 700" fill="none" stroke="#deddd5" stroke-width="1.7"/>
+
+              <path d="M0 0h1400v67c-180 64-355 59-512 8C732 34 629 22 475 77 310 136 138 121 0 95z" fill="url(#water-lines)" opacity=".8"/>
+              <path d="M0 96c180 32 319 34 475-19 154-52 257-43 413 8 157 51 330 55 512-8" fill="none" stroke="#fffdf7" stroke-width="8"/>
+              <path d="M1190 515c76 22 120 62 210 66v319h-342c50-65 74-145 76-230 2-69-11-109 56-155z" fill="url(#water-lines)" stroke="#d4d8d0" stroke-width="2"/>
+              <path d="M1120 884c56-71 85-162 80-264-3-64-17-94 36-128M1241 900c-10-113 4-187 51-252 30-42 68-72 123-92" fill="none" stroke="#fffdf7" stroke-width="18"/>
+              <path d="M1120 884c56-71 85-162 80-264-3-64-17-94 36-128M1241 900c-10-113 4-187 51-252 30-42 68-72 123-92" fill="none" stroke="#d4d8d0" stroke-width="2"/>
+
+              <g aria-hidden="true">
+                <path d="M173 175 329 142l55 167-155 43z" fill="url(#park-dots)" stroke="#bbcbb6" stroke-width="2"/>
+                <path d="M186 193 233 172l19 31-26 35 33 33-38 19-30-37 18-31zM268 166l33-6 28 36-34 25-22-21 17-17zM291 252l43-12 21 43-34 21-33-20 12-18z" fill="#eef0e4" stroke="#bdcbb7" stroke-width="2"/>
+                <circle cx="255" cy="245" r="13" fill="#c2d3bb"/><circle cx="303" cy="193" r="9" fill="#c2d3bb"/>
+                <path d="M872 568 1045 544l27 151-173 28z" fill="url(#park-dots)" stroke="#bbcbb6" stroke-width="2"/>
+                <path d="m891 585 37-20 28 27-19 35-41 2zm78-16 45 4 22 35-27 21-34-17zm-65 92 29-34 35 15-6 40-40 8zm78 8 47-42 23 43-37 36-35-9z" fill="#eef0e4" stroke="#bdcbb7" stroke-width="2"/>
+                <circle cx="946" cy="612" r="11" fill="#c2d3bb"/><circle cx="1018" cy="634" r="8" fill="#c2d3bb"/>
+                <text x="231" y="229" class="park-label">Parc des</text><text x="237" y="249" class="park-label">Rêves</text>
+                <text x="952" y="618" class="park-label">Parc Royal</text>
+              </g>
+
+              <g aria-hidden="true">
+                <text x="395" y="94" class="map-label" transform="rotate(8 395 94)">Avenue des Lumières</text>
+                <text x="603" y="267" class="map-label" transform="rotate(7 603 267)">Rue de Manhattan</text>
+                <text x="520" y="443" class="map-label" transform="rotate(6 520 443)">Rue de l'Étoile Filante</text>
+                <text x="399" y="610" class="map-label" transform="rotate(-4 399 610)">Avenue des Rêves</text>
+                <text x="435" y="779" class="map-label" transform="rotate(-7 435 779)">Boulevard des Deux Mondes</text>
+                <text x="188" y="383" class="map-label" transform="rotate(-80 188 383)">Quai des Horizons</text>
+                <text x="320" y="173" class="map-label" transform="rotate(-76 320 173)">Rue du Panthéon</text>
+                <text x="408" y="221" class="map-label" transform="rotate(-82 408 221)">Rue de la Paix</text>
+                <text x="556" y="207" class="map-label" transform="rotate(-83 556 207)">Rue des Arts</text>
+                <text x="679" y="200" class="map-label" transform="rotate(-81 679 200)">Rue de la Liberté</text>
+                <text x="802" y="210" class="map-label" transform="rotate(-80 802 210)">Rue des Tuileries</text>
+                <text x="935" y="183" class="map-label" transform="rotate(-79 935 183)">Avenue des Amériques</text>
+                <text x="323" y="410" class="map-label" transform="rotate(-78 323 410)">Rue Broadway</text>
+                <text x="495" y="386" class="map-label" transform="rotate(-80 495 386)">Rue la Fontaine</text>
+                <text x="619" y="424" class="map-label" transform="rotate(-80 619 424)">Avenue Lafayette</text>
+                <text x="734" y="439" class="map-label" transform="rotate(-79 734 439)">Rue des Nations</text>
+                <text x="851" y="413" class="map-label" transform="rotate(-78 851 413)">Quai des Amériques</text>
+                <text x="340" y="584" class="map-label" transform="rotate(-79 340 584)">Rue du Marché</text>
+                <text x="462" y="577" class="map-label" transform="rotate(-80 462 577)">Rue des Fleurs</text>
+                <text x="579" y="575" class="map-label" transform="rotate(-79 579 575)">Rue de l'Opéra</text>
+                <text x="687" y="600" class="map-label" transform="rotate(-77 687 600)">Rue des Reines</text>
+                <text x="273" y="709" class="map-label" transform="rotate(-80 273 709)">Rue du Port</text>
+                <text x="749" y="691" class="map-label" transform="rotate(-16 749 691)">Boulevard des Étoiles</text>
+                <text x="553" y="110" class="district-label">LE CENTRE</text>
+              </g>
+
+              <path class="route-line" id="route-line" d="M248 635C282 610 303 583 327 543s42-72 83-62 38 55 80 46 63-53 93-97 52-83 102-70 66 44 108 31 68-42 93-80" fill="none" stroke="#6b9bc3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 1"/>
+              <path class="route-line" d="M248 635C282 610 303 583 327 543s42-72 83-62 38 55 80 46 63-53 93-97 52-83 102-70 66 44 108 31 68-42 93-80" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 1"/>
+
+              <g class="poi" data-id="cafe-lune" data-category="food" role="button" tabindex="0" aria-label="Café Lune, cafetería">
+                <g class="pin" transform="translate(287 293)" filter="url(#soft-shadow)">
+                  <circle r="24" fill="#fff"/><circle r="20" fill="#d99d45"/>
+                  <text x="0" y="8" text-anchor="middle" font-size="24">☕</text>
+                </g>
+              </g>
+              <g class="poi" data-id="maison-celeste" data-category="shop" role="button" tabindex="0" aria-label="Maison Céleste, boutique">
+                <g class="pin" transform="translate(713 229)" filter="url(#soft-shadow)">
+                  <circle r="25" fill="#fff"/><circle r="21" fill="#353931"/>
+                  <text x="0" y="9" text-anchor="middle" fill="#fff" font-family="Georgia,serif" font-size="25">M</text>
+                </g>
+              </g>
+              <g class="poi" data-id="boulangerie-rose" data-category="food" role="button" tabindex="0" aria-label="Boulangerie Rose, panadería">
+                <g class="pin" transform="translate(472 336)" filter="url(#soft-shadow)">
+                  <circle r="25" fill="#fff"/><circle r="21" fill="#d97756"/>
+                  <text x="0" y="7" text-anchor="middle" fill="#fff" font-size="22">🥐</text>
+                </g>
+              </g>
+              <g class="poi" data-id="jardin-etoiles" data-category="park" role="button" tabindex="0" aria-label="Jardin des Étoiles, parque">
+                <g class="pin" transform="translate(930 629)" filter="url(#soft-shadow)">
+                  <circle r="25" fill="#fff"/><circle r="21" fill="#4a8a62"/>
+                  <text x="0" y="8" text-anchor="middle" fill="#fff" font-size="22">🌿</text>
+                </g>
+              </g>
+              <g class="poi" data-id="marche-fleurs" data-category="shop" role="button" tabindex="0" aria-label="Marché aux Fleurs, mercado">
+                <g class="pin" transform="translate(355 544)" filter="url(#soft-shadow)">
+                  <circle r="25" fill="#fff"/><circle r="21" fill="#c95f64"/>
+                  <text x="0" y="8" text-anchor="middle" fill="#fff" font-size="22">🌷</text>
+                </g>
+              </g>
+              <g class="poi" data-id="cinema-lumiere" data-category="culture" role="button" tabindex="0" aria-label="Cinéma Lumière, cine">
+                <g class="pin" transform="translate(767 457)" filter="url(#soft-shadow)">
+                  <circle r="25" fill="#fff"/><circle r="21" fill="#62758a"/>
+                  <text x="0" y="8" text-anchor="middle" fill="#fff" font-size="22">🎬</text>
+                </g>
+              </g>
+
+              <g aria-hidden="true">
+                <g transform="translate(1004 92)">
+                  <rect x="-65" y="-25" width="130" height="50" rx="13" fill="#fff" stroke="#e5e5dd" stroke-width="2"/>
+                  <text text-anchor="middle" y="7" fill="#536257" font-size="15" font-weight="700" letter-spacing="3">START</text>
+                  <path d="M-48 24v54m96-54v54" stroke="#6d9fc6" stroke-width="8" stroke-linecap="round"/>
+                </g>
+                <circle cx="172" cy="279" r="8" fill="#e1ae48" stroke="#fff" stroke-width="4"/>
+                <circle cx="1002" cy="194" r="8" fill="#e1ae48" stroke="#fff" stroke-width="4"/>
+                <circle cx="834" cy="385" r="8" fill="#e1ae48" stroke="#fff" stroke-width="4"/>
+                <circle cx="216" cy="451" r="8" fill="#e1ae48" stroke="#fff" stroke-width="4"/>
+                <circle cx="648" cy="700" r="8" fill="#e1ae48" stroke="#fff" stroke-width="4"/>
+                <circle cx="1134" cy="736" r="8" fill="#e1ae48" stroke="#fff" stroke-width="4"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="map-topline">
+          <span class="map-chip">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="9" r="2.2" stroke="currentColor" stroke-width="1.7"/></svg>
+            Centro de New Paris
+          </span>
+          <span class="map-chip">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5v3m0 11v3m8.5-8.5h-3m-11 0h-3m9.5-3 2 2-5 5-2-2 5-5Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Mapa de paseo
+          </span>
+        </div>
+        <button class="start-button" id="route-button" type="button" aria-pressed="false">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 20V4m0 0 13 3.5L6 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Iniciar recorrido</span>
+        </button>
+        <div class="compass" aria-label="Norte">✦</div>
+        <div class="map-controls" aria-label="Controles del mapa">
+          <button type="button" id="zoom-in" aria-label="Acercar">+</button>
+          <button type="button" id="zoom-out" aria-label="Alejar">−</button>
+          <button class="locate" type="button" id="locate" aria-label="Centrar mapa">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="map-legend"><span class="legend-mark"></span> Ruta sugerida <span>·</span> 2,4 km</div>
+        <div class="map-credit">Ilustración de New Paris</div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const places = [
+      { id: "cafe-lune", name: "Café Lune", category: "food", type: "Café · Desayuno", distance: "3 min", icon: "☕" },
+      { id: "boulangerie-rose", name: "Boulangerie Rose", category: "food", type: "Panadería · Favorito", distance: "5 min", icon: "🥐" },
+      { id: "jardin-etoiles", name: "Jardin des Étoiles", category: "park", type: "Parque · Abierto", distance: "8 min", icon: "🌿" },
+      { id: "maison-celeste", name: "Maison Céleste", category: "shop", type: "Boutique · Diseño", distance: "6 min", icon: "🛍️" },
+      { id: "marche-fleurs", name: "Marché aux Fleurs", category: "shop", type: "Mercado · Local", distance: "4 min", icon: "🌷" },
+      { id: "cinema-lumiere", name: "Cinéma Lumière", category: "culture", type: "Cultura · Cine", distance: "9 min", icon: "🎬" }
+    ];
+
+    const list = document.querySelector("#places-list");
+    const count = document.querySelector("#result-count");
+    const search = document.querySelector("#search-input");
+    const markers = [...document.querySelectorAll(".poi")];
+    let activeFilter = "all";
+    let selectedPlace = "";
+    let zoom = 1;
+
+    function renderPlaces() {
+      const query = search.value.trim().toLocaleLowerCase("es");
+      const shown = places.filter(place => {
+        const categoryMatches = activeFilter === "all" || place.category === activeFilter;
+        const queryMatches = !query || `${place.name} ${place.type}`.toLocaleLowerCase("es").includes(query);
+        return categoryMatches && queryMatches;
+      });
+
+      count.textContent = `${shown.length} ${shown.length === 1 ? "lugar" : "lugares"}`;
+      list.innerHTML = shown.length ? shown.map(place => `
+        <button class="place-card" type="button" data-place="${place.id}" aria-current="${selectedPlace === place.id}">
+          <span class="place-icon" aria-hidden="true">${place.icon}</span>
+          <span class="place-copy"><span class="place-name">${place.name}</span><span class="place-meta">${place.type}</span></span>
+          <span class="place-distance">${place.distance}</span>
+        </button>
+      `).join("") : '<div class="empty-state">No encontramos lugares con esa búsqueda.</div>';
+
+      const visibleIds = new Set(shown.map(place => place.id));
+      markers.forEach(marker => marker.classList.toggle("is-hidden", !visibleIds.has(marker.dataset.id)));
+      list.querySelectorAll("[data-place]").forEach(card => {
+        card.addEventListener("click", () => selectPlace(card.dataset.place));
+      });
+    }
+
+    function selectPlace(id) {
+      selectedPlace = id;
+      markers.forEach(marker => marker.classList.toggle("is-selected", marker.dataset.id === id));
+      renderPlaces();
+    }
+
+    document.querySelectorAll(".filter").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".filter").forEach(item => item.setAttribute("aria-pressed", "false"));
+        button.setAttribute("aria-pressed", "true");
+        activeFilter = button.dataset.filter;
+        renderPlaces();
+      });
+    });
+
+    search.addEventListener("input", renderPlaces);
+    markers.forEach(marker => {
+      const activate = () => selectPlace(marker.dataset.id);
+      marker.addEventListener("click", activate);
+      marker.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          activate();
+        }
+      });
+    });
+
+    function setZoom(nextZoom) {
+      zoom = Math.max(.85, Math.min(1.65, nextZoom));
+      document.querySelector("#map-world").style.transform = `scale(${zoom})`;
+    }
+    document.querySelector("#zoom-in").addEventListener("click", () => setZoom(zoom + .15));
+    document.querySelector("#zoom-out").addEventListener("click", () => setZoom(zoom - .15));
+    document.querySelector("#locate").addEventListener("click", () => {
+      setZoom(1);
+      selectPlace("");
+    });
+
+    const routeButton = document.querySelector("#route-button");
+    routeButton.addEventListener("click", () => {
+      const active = routeButton.getAttribute("aria-pressed") !== "true";
+      routeButton.setAttribute("aria-pressed", String(active));
+      routeButton.querySelector("span").textContent = active ? "Finalizar recorrido" : "Iniciar recorrido";
+      document.querySelectorAll(".route-line").forEach(line => line.classList.toggle("is-visible", active));
+    });
+
+    document.querySelector("#share-button").addEventListener("click", async event => {
+      const label = event.currentTarget.querySelector("#share-label");
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        label.textContent = "Enlace copiado";
+      } catch {
+        label.textContent = "No se pudo copiar";
+      }
+      window.setTimeout(() => { label.textContent = "Compartir"; }, 1800);
+    });
+
+    document.addEventListener("keydown", event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        search.focus();
+      }
+      if (event.key === "Escape") {
+        search.value = "";
+        renderPlaces();
+        search.blur();
+      }
+    });
+
+    renderPlaces();
+  </script>
+</body>
+</html>
